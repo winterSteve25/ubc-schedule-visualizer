@@ -1,111 +1,102 @@
+/* =================================================================
+ * Schedule Visualizer — "The Sheet"
+ * Your week rendered as a precision drafting plate.
+ * ================================================================= */
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* drafting paper (light) */
+  --paper: #e7eaef;
+  --plate: #fcfdfe;
+  --plate-2: #f3f5f8;
+  --ink: #12161d;
+  --ink-soft: #5c6675;
+  --ink-faint: #8b95a4;
+  --line: #d3d9e1;
+  --line-strong: #aab4c1;
+  --plot: #2438f0; /* drafting-pen cobalt */
+  --plot-ink: #ffffff;
+  --plot-wash: rgba(36, 56, 240, 0.08);
+  --redline: #e5484d; /* errors + the live "now" marker */
+  --shadow: 0 1px 0 rgba(18, 22, 29, 0.04), 0 18px 40px -24px rgba(18, 22, 29, 0.4);
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --display: 'Space Grotesk', system-ui, 'Segoe UI', sans-serif;
+  --mono: 'Space Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  font: 400 17px/1.5 var(--display);
   color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
+  color: var(--ink-soft);
+  background: var(--paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    /* drawing board, after hours */
+    --paper: #0c0f14;
+    --plate: #14181f;
+    --plate-2: #1a1f28;
+    --ink: #e9edf3;
+    --ink-soft: #99a3b2;
+    --ink-faint: #6b7585;
+    --line: #262c36;
+    --line-strong: #3a424f;
+    --plot: #6276ff;
+    --plot-ink: #0c0f14;
+    --plot-wash: rgba(98, 118, 255, 0.14);
+    --redline: #ff5d62;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 24px 50px -28px rgba(0, 0, 0, 0.8);
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100svh;
+  /* faint engineering-pad grid behind the plate */
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, rgba(120, 130, 145, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 130, 145, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+#root {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 56px) clamp(14px, 3vw, 40px) 96px;
+  display: flex;
+  flex-direction: column;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
 p {
   margin: 0;
 }
 
-code,
-.counter {
+code {
   font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+  font-size: 0.86em;
+  padding: 1px 5px;
+  background: var(--plot-wash);
+  color: var(--plot);
+  border-radius: 3px;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+::selection {
+  background: var(--plot);
+  color: var(--plot-ink);
+}
+
+/* keyboard focus — visible everywhere */
+:focus-visible {
+  outline: 2px solid var(--plot);
+  outline-offset: 2px;
+  border-radius: 2px;
 }

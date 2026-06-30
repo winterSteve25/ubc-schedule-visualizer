@@ -232,14 +232,20 @@ const HOUR_HEIGHT = 58
  * Components
  * ------------------------------------------------------------------ */
 
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
 function Timetable({
   term,
   sections,
   colorFor,
+  sheetNo,
+  sheetTotal,
 }: {
   term: string
   sections: Section[]
   colorFor: (course: string) => number
+  sheetNo: number
+  sheetTotal: number
 }) {
   // Collect every (section, meeting) block.
   const blocks: Block[] = []
@@ -251,7 +257,13 @@ function Timetable({
 
   if (!blocks.length) return null
 
-  const days = DAY_ORDER.filter((d) => blocks.some((b) => b.meeting.day === d))
+  // Always show the weekday columns (Mon–Fri) even when a day has no classes,
+  // so the week reads correctly; only add the weekend when it's actually used.
+  const days = DAY_ORDER.filter((d) =>
+    d === 'Sat' || d === 'Sun'
+      ? blocks.some((b) => b.meeting.day === d)
+      : true,
+  )
   const minStart = Math.min(...blocks.map((b) => b.meeting.start))
   const maxEnd = Math.max(...blocks.map((b) => b.meeting.end))
   const dayStart = Math.floor(minStart / 60) * 60
@@ -261,8 +273,18 @@ function Timetable({
   // Extra room so the final hour label isn't clipped by the rounded corner.
   const colHeight = bodyHeight + 16
 
-  const hours: number[] = []
-  for (let h = dayStart; h <= dayEnd; h += 60) hours.push(h)
+  // Measured ruler: a tick every 30 min, labelled on the hour.
+  const ticks: { min: number; major: boolean }[] = []
+  for (let m = dayStart; m <= dayEnd; m += 30) {
+    ticks.push({ min: m, major: m % 60 === 0 })
+  }
+
+  // The live "now" redline — only on today's column, within range.
+  const now = new Date()
+  const todayName = WEEKDAY[now.getDay()]
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const nowTop = (nowMin - dayStart) * pxPerMin
+  const showNow = nowMin >= dayStart && nowMin <= dayEnd
 
   // Lay out lanes per day.
   for (const day of days) {
@@ -271,10 +293,16 @@ function Timetable({
 
   return (
     <section className="tt">
-      <h2>{term}</h2>
+      <div className="sheet-cap">
+        <span className="sheet-no">
+          SHEET {String(sheetNo).padStart(2, '0')} /{' '}
+          {String(sheetTotal).padStart(2, '0')}
+        </span>
+        <h2 className="sheet-term">{term}</h2>
+      </div>
       <div
         className="cal"
-        style={{ gridTemplateColumns: `56px repeat(${days.length}, 1fr)` }}
+        style={{ gridTemplateColumns: `64px repeat(${days.length}, 1fr)` }}
       >
         {/* header row */}
         <div className="cal-corner" />
@@ -286,13 +314,14 @@ function Timetable({
 
         {/* time axis */}
         <div className="cal-axis" style={{ height: colHeight }}>
-          {hours.map((h) => (
+          {ticks.map((t) => (
             <div
-              key={h}
-              className="cal-tick"
-              style={{ top: (h - dayStart) * pxPerMin }}
+              key={t.min}
+              className={`cal-tick ${t.major ? 'major' : 'minor'}`}
+              style={{ top: (t.min - dayStart) * pxPerMin }}
             >
-              <span>{fmtClock(h)}</span>
+              {t.major && <span className="tick-label">{fmtClock(t.min)}</span>}
+              <span className="tick-mark" />
             </div>
           ))}
         </div>
@@ -300,13 +329,18 @@ function Timetable({
         {/* day columns */}
         {days.map((day) => (
           <div key={day} className="cal-col" style={{ height: colHeight }}>
-            {hours.slice(0, -1).map((h) => (
-              <div
-                key={h}
-                className="cal-line"
-                style={{ top: (h - dayStart) * pxPerMin }}
-              />
-            ))}
+            {ticks
+              .filter((t) => t.min > dayStart && t.min < dayEnd)
+              .map((t) => (
+                <div
+                  key={t.min}
+                  className={`cal-line ${t.major ? '' : 'minor'}`}
+                  style={{ top: (t.min - dayStart) * pxPerMin }}
+                />
+              ))}
+            {showNow && day === todayName && (
+              <div className="now-line" style={{ top: nowTop }} />
+            )}
             {blocks
               .filter((b) => b.meeting.day === day)
               .map((b, i) => {
@@ -325,6 +359,7 @@ function Timetable({
                       height,
                       width,
                       left,
+                      animationDelay: `${i * 22}ms`,
                       '--hue': hue,
                     } as React.CSSProperties}
                   >
@@ -385,16 +420,6 @@ function App() {
     e.target.value = '' // allow re-uploading the same file
   }
 
-  async function loadExample() {
-    try {
-      const res = await fetch('/schedule.xlsx')
-      if (!res.ok) throw new Error('Example file not found.')
-      await ingest(await res.arrayBuffer(), 'schedule.xlsx')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load example.')
-    }
-  }
-
   // Stable colour assignment across both tables.
   const courseColors = new Map<string, number>()
   if (sections) {
@@ -409,13 +434,45 @@ function App() {
 
   return (
     <main className="page">
-      <header className="page-head">
-        <h1>Schedule Visualizer</h1>
-        <p className="subtitle">
-          Upload your Workday <code>View My Courses</code> export to see your
-          weekly timetables.
-        </p>
-        <div className="actions">
+      <header className="sheet-head">
+        <div className="sh-top">
+          <div className="sh-id">
+            <svg
+              className="sh-mark"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <rect x="2.5" y="2.5" width="19" height="19" rx="1.5" />
+              <path d="M2.5 8h19M9 8v13.5M15 8v13.5" />
+              <rect x="3.5" y="10" width="4.2" height="5" rx="0.6" fill="currentColor" stroke="none" />
+              <rect x="10" y="13" width="4.2" height="7" rx="0.6" fill="currentColor" stroke="none" opacity="0.55" />
+            </svg>
+            <div>
+              <p className="eyebrow">Workday export → weekly grid</p>
+              <h1 className="wordmark">Schedule Visualizer</h1>
+            </div>
+          </div>
+
+          <dl className="titleblock">
+            <div className="tb-cell">
+              <dt>Source</dt>
+              <dd title={fileName ?? undefined}>{fileName ?? '—'}</dd>
+            </div>
+            <div className="tb-cell">
+              <dt>Sections</dt>
+              <dd>{sections ? sections.length : '—'}</dd>
+            </div>
+            <div className="tb-cell">
+              <dt>Terms</dt>
+              <dd>{terms.length || '—'}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="sh-actions">
           <input
             ref={inputRef}
             type="file"
@@ -430,24 +487,26 @@ function App() {
           >
             Upload .xlsx
           </button>
-          <button type="button" className="btn ghost" onClick={loadExample}>
-            Load example
-          </button>
+          {error ? (
+            <p className="error">{error}</p>
+          ) : (
+            fileName && (
+              <p className="filehint">
+                Reading <b>{fileName}</b>
+              </p>
+            )
+          )}
         </div>
-        {fileName && !error && (
-          <p className="filehint">
-            Showing <strong>{fileName}</strong> · {sections?.length} sections
-          </p>
-        )}
-        {error && <p className="error">⚠ {error}</p>}
       </header>
 
       {terms.length > 0 && sections && (
         <div className="tables">
-          {terms.map((term) => (
+          {terms.map((term, i) => (
             <Timetable
               key={term}
               term={term}
+              sheetNo={i + 1}
+              sheetTotal={terms.length}
               sections={sections.filter((s) => s.term === term)}
               colorFor={colorFor}
             />
@@ -455,12 +514,69 @@ function App() {
         </div>
       )}
 
-      {!sections && !error && (
-        <div className="empty">
-          <p>No schedule loaded yet.</p>
-        </div>
-      )}
+      {!sections && <Specimen />}
     </main>
+  )
+}
+
+/* ------------------------------------------------------------------ *
+ * Specimen — the empty state shows sample output, captioned like a plate
+ * ------------------------------------------------------------------ */
+
+function Specimen() {
+  // hue, day-column (0-3), top%, height%, course, room
+  const demo: [number, number, number, number, string, string][] = [
+    [262, 0, 6, 22, 'CPSC 313', 'HENN 200'],
+    [200, 1, 30, 18, 'MATH 200', 'MATX 1100'],
+    [262, 2, 6, 22, 'CPSC 313', 'HENN 200'],
+    [145, 1, 56, 28, 'PHYS 158', 'HEBB 100'],
+    [24, 3, 40, 24, 'ENGL 110', 'BUCH D204'],
+    [200, 3, 70, 18, 'MATH 200', 'MATX 1100'],
+  ]
+  const cols = ['Mon', 'Tue', 'Wed', 'Thu']
+  return (
+    <div className="empty">
+      <div className="empty-head">
+        <span className="empty-tag">SPECIMEN</span>
+        <h2 className="empty-title">Your week, drawn to scale</h2>
+      </div>
+      <p className="empty-sub">
+        Export <b>View My Courses</b> from Workday as <code>.xlsx</code>, then
+        drop it above. Overlapping sections split into lanes automatically — one
+        plate per term.
+      </p>
+      <div className="specimen" aria-hidden="true">
+        <div className="spec-head corner" />
+        {cols.map((c) => (
+          <div key={c} className="spec-head">
+            {c}
+          </div>
+        ))}
+        <div className="spec-axis" />
+        {cols.map((_, col) => (
+          <div key={col} className="spec-col">
+            {demo
+              .filter((d) => d[1] === col)
+              .map((d, i) => (
+                <div
+                  key={i}
+                  className="spec-block"
+                  style={
+                    {
+                      top: `${d[2]}%`,
+                      height: `${d[3]}%`,
+                      '--hue': d[0],
+                    } as React.CSSProperties
+                  }
+                >
+                  {d[4]}
+                  <small>{d[5]}</small>
+                </div>
+              ))}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
